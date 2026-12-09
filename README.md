@@ -1,30 +1,54 @@
 # VoiceDrop
 
-[Visit VoiceDrop](https://voicedrop.cloud) · [About the developer](https://github.com/AlanDanielGP)
+[Live product](https://voicedrop.cloud) · [Alan Daniel Gómez Peña](https://github.com/AlanDanielGP)
 
-I built VoiceDrop so viewers can send audio clips to a live stream and streamers can decide what goes on air.
+Viewers send audio clips without creating an account. Streamers review them before playing them on air. I built the web application, upload flow, moderation queue, streaming overlay and payment integration.
 
-## A clip from two perspectives
+**233 registered streamers** · **15,826 clips submitted**  
+Cumulative product figures as of December 2026. Submissions count clips sent, regardless of playback.
 
-**For viewers**, the starting point is a streamer's public page. They can submit audio without creating an account.
-
-**For streamers**, a submission is a request to review a clip. They can decline it, or approve it and choose when to play it through their streaming overlay.
+## From browser to broadcast
 
 ```mermaid
 flowchart TD
-    A[Viewer opens streamer page] --> B[Submit audio]
-    B --> C{Streamer review}
-    C -->|Decline| D[Keep off air]
-    C -->|Approve| E[Ready to play]
-    E --> F[Play on stream]
+    V[Viewer] -->|Request upload URL| A[Next.js API]
+    A -->|Presigned URL| V
+    V -->|Upload audio directly| S[Amazon S3]
+    A -->|Validate uploaded object| S
+    A -->|Record valid submission| D[(MySQL via Prisma)]
+    M[Streamer dashboard] -->|Review pending clips| A
+    A -->|Deliver queued clips| O[Browser overlay]
 ```
 
-## Design decision
+### Why the upload and the submission are separate
 
-A streamer may want to accept a clip during a conversation but wait for a break to play it. Separating approval from playback gives the streamer control over both content and timing.
+Sending audio directly to S3 keeps file transfers off the application server. The trade-off is that uploading a file and creating a database record are separate operations. The backend checks the uploaded object before adding a pending clip to the dashboard and removes invalid uploads.
 
-## My contribution
+### Why approval and playback are separate
 
-I developed the viewer page, streamer dashboard and browser overlay using TypeScript, Next.js and React.
+A streamer may approve several clips while speaking and play them later. The dashboard records the moderation decision independently of the overlay's playback queue.
 
-This repository is a public product walkthrough. The application source remains private.
+```mermaid
+flowchart LR
+    P[Pending] -->|Reject| R[Rejected]
+    P -->|Approve| A[Approved]
+    A --> Q[Queued]
+    Q --> O[Overlay playback]
+```
+
+This diagram summarizes the user-facing flow.
+
+### Paid clips
+
+I integrated Stripe so viewers can buy Drop Coins. Sending a paid clip costs one Drop Coin. The platform has processed real purchases.
+
+## Implementation
+
+| Area | Tools |
+| --- | --- |
+| Dashboard and overlay | React, TypeScript, Tailwind CSS |
+| Application and API | Next.js App Router |
+| Data and storage | Prisma, MySQL, Amazon S3, AWS SDK v3 |
+| Payments | Stripe |
+
+This public case study documents the design. The production source code and user data remain private.
